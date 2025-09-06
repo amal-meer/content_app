@@ -1,15 +1,9 @@
 package handlers
 
 import (
-	"context"
-	"os"
-	"time"
-
 	"github.com/amal-meer/content_app/database"
 	"github.com/amal-meer/content_app/models"
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/amal-meer/content_app/utils"
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -31,7 +25,7 @@ func GetContentURL(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, "Content not found")
 	}
 
-	url, err := GeneratePresignedDownloadURL(content.S3Key)
+	url, err := utils.GeneratePresignedDownloadURL(content.S3Key)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
@@ -39,17 +33,3 @@ func GetContentURL(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"download_url": url})
 }
 
-func GeneratePresignedDownloadURL(key string) (string, error) {
-	region := os.Getenv("AWS_REGION")
-	bucketName := os.Getenv("AWS_S3_BUCKET")
-
-	cfg, _ := config.LoadDefaultConfig(context.TODO(), config.WithRegion(region))
-	client := s3.NewFromConfig(cfg)
-	presign := s3.NewPresignClient(client)
-
-	req, err := presign.PresignGetObject(context.TODO(), &s3.GetObjectInput{
-		Bucket: aws.String(bucketName),
-		Key:    aws.String(key),
-	}, s3.WithPresignExpires(15*time.Minute))
-	return req.URL, err
-}

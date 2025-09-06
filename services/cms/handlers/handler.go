@@ -1,18 +1,12 @@
 package handlers
 
 import (
-	"context"
-	"fmt"
-	"os"
 	"time"
 
 	"github.com/amal-meer/content_app/database"
 	"github.com/amal-meer/content_app/models"
+	"github.com/amal-meer/content_app/utils"
 	"github.com/gofiber/fiber/v2"
-
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
 func RequestUploadURL(c *fiber.Ctx) error {
@@ -30,7 +24,7 @@ func RequestUploadURL(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid input")
 	}
 
-	url, key, err := GeneratePresignedUploadURL(req.Filename)
+	url, key, err := utils.GeneratePresignedUploadURL(req.Filename)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
@@ -54,21 +48,6 @@ func RequestUploadURL(c *fiber.Ctx) error {
 	})
 }
 
-func GeneratePresignedUploadURL(filename string) (string, string, error) {
-	region := os.Getenv("AWS_REGION")
-	bucketName := os.Getenv("AWS_S3_BUCKET")
-
-	cfg, _ := config.LoadDefaultConfig(context.TODO(), config.WithRegion(region))
-	client := s3.NewFromConfig(cfg)
-	presignClient := s3.NewPresignClient(client)
-
-	key := fmt.Sprintf("uploads/%d_%s", time.Now().Unix(), filename)
-	req, err := presignClient.PresignPutObject(context.TODO(), &s3.PutObjectInput{
-		Bucket: aws.String(bucketName),
-		Key:    aws.String(key),
-	}, s3.WithPresignExpires(15*time.Minute))
-	return req.URL, key, err
-}
 
 func UpdateContentStatus(c *fiber.Ctx) error {
 	id := c.Params("id")
